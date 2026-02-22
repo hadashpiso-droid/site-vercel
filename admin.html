@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Painel Admin - Hadash</title>
+
+<style>
+body{
+  font-family: Arial;
+  background:#111;
+  color:#fff;
+  padding:20px;
+}
+
+.container{
+  max-width:800px;
+  margin:auto;
+}
+
+input, textarea{
+  width:100%;
+  padding:10px;
+  margin:5px 0;
+}
+
+button{
+  padding:10px;
+  margin-top:10px;
+  cursor:pointer;
+}
+
+.post{
+  background:#222;
+  padding:10px;
+  margin-top:15px;
+}
+img{max-width:100%;}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<h2>🔐 Login</h2>
+
+<div id="loginBox">
+<input type="email" id="email" placeholder="Email">
+<input type="password" id="senha" placeholder="Senha">
+<button onclick="login()">Entrar</button>
+</div>
+
+<div id="adminBox" style="display:none">
+
+<h2>📝 Novo Serviço</h2>
+
+<input type="text" id="titulo" placeholder="Título">
+<textarea id="descricao" placeholder="Descrição"></textarea>
+<input type="file" id="imagem">
+
+<button onclick="salvar()">Salvar</button>
+
+<h2>📋 Serviços Cadastrados</h2>
+
+<div id="lista"></div>
+
+</div>
+
+</div>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
+<script>
+
+// 🔥 CONFIG FIREBASE (SUBSTITUIR)
+const firebaseConfig = {
+  apiKey: "AIzaSyDkkdbZ34xy5_ySUdWC1qbhrVdubOJT2aU",
+  authDomain: "hadash-restauracao.firebaseapp.com",
+  projectId: "hadash-restauracao",
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+
+// 🔐 LOGIN
+function login(){
+  const email = document.getElementById("email").value;
+  const senha = document.getElementById("senha").value;
+
+  auth.signInWithEmailAndPassword(email, senha)
+  .then(()=>{
+    document.getElementById("loginBox").style.display="none";
+    document.getElementById("adminBox").style.display="block";
+    carregar();
+  })
+  .catch(e=>alert(e.message));
+}
+
+
+// 🔥 UPLOAD + SALVAR
+async function salvar(){
+
+  const titulo = document.getElementById("titulo").value;
+  const descricao = document.getElementById("descricao").value;
+  const file = document.getElementById("imagem").files[0];
+
+  if(!file){ alert("Escolha uma imagem"); return; }
+
+  const form = new FormData();
+  form.append("image", file);
+
+  const API_KEY = "c3a5d589a159234a65fdaf8d5854d6fc";
+
+  const res = await fetch(
+    `https://api.imgbb.com/1/upload?key=${API_KEY}`,
+    { method:"POST", body: form }
+  );
+
+  const data = await res.json();
+  const url = data.data.url;
+
+  await db.collection("servicos").add({
+    titulo,
+    descricao,
+    imagem:url,
+    data: new Date()
+  });
+
+  alert("Salvo!");
+  carregar();
+}
+
+
+// 📋 LISTAR
+function carregar(){
+
+  db.collection("servicos")
+  .orderBy("data","desc")
+  .onSnapshot(snapshot=>{
+
+    const lista = document.getElementById("lista");
+    lista.innerHTML="";
+
+    snapshot.forEach(doc=>{
+
+      const p = doc.data();
+
+      lista.innerHTML += `
+        <div class="post">
+          <h3>${p.titulo}</h3>
+          <img src="${p.imagem}">
+          <p>${p.descricao}</p>
+          <button onclick="excluir('${doc.id}')">Excluir</button>
+        </div>
+      `;
+
+    });
+
+  });
+
+}
+
+
+// 🗑️ EXCLUIR
+function excluir(id){
+
+  if(confirm("Excluir?")){
+    db.collection("servicos").doc(id).delete();
+  }
+
+}
+
+
+// 🔄 Verifica login ativo
+auth.onAuthStateChanged(user=>{
+  if(user){
+    document.getElementById("loginBox").style.display="none";
+    document.getElementById("adminBox").style.display="block";
+    carregar();
+  }
+});
+
+</script>
+
+</body>
+</html>
